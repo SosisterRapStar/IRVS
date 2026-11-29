@@ -23,18 +23,12 @@ set -u
 : "${DB_NAME:?Укажите DB_NAME в env-файле}"
 : "${DB_PASSWORD:?Укажите DB_PASSWORD в env-файле}"
 
-umask 077
-secret_dir=$(mktemp -d)
-trap 'rm -r -- "$secret_dir"' EXIT
-trap 'exit 1' HUP INT TERM
-
-printf '%s' "$DB_USER" > "$secret_dir/POSTGRES_USER"
-printf '%s' "$DB_NAME" > "$secret_dir/POSTGRES_DB"
-printf '%s' "$DB_PASSWORD" > "$secret_dir/POSTGRES_PASSWORD"
-
-set -- "--kubeconfig=$1" --namespace=sosister-rap-star
-secret_manifest=$(kubectl "$@" create secret generic postgres-auth \
-    --from-file="$secret_dir" --dry-run=client -o yaml)
+template="$(dirname "$0")/../k8s/postgres-auth.yaml.tmpl"
+DB_USER_B64=$(printf '%s' "$DB_USER" | base64 -w 0)
+DB_NAME_B64=$(printf '%s' "$DB_NAME" | base64 -w 0)
+DB_PASSWORD_B64=$(printf '%s' "$DB_PASSWORD" | base64 -w 0)
+export DB_USER_B64 DB_NAME_B64 DB_PASSWORD_B64
+secret_manifest=$(envsubst '${DB_USER_B64} ${DB_NAME_B64} ${DB_PASSWORD_B64}' < "$template")
 
 set --
 if [ -n "$cfg" ]; then
