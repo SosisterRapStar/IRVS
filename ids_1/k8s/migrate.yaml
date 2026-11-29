@@ -1,0 +1,59 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tasks-api-migrate-000001
+  namespace: timoshenkov
+spec:
+  parallelism: 1
+  completions: 1
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ghcr.io/sosisterrapstar/irvs-tasks:hw2-v2
+          imagePullPolicy: Always
+          command:
+            - sh
+            - -ec
+            - |
+              until pg_isready
+              do
+                sleep 2
+              done
+
+              export PGPASSWORD="$(cat /run/secrets/postgres/password)"
+              exec psql -X -v ON_ERROR_STOP=1 --single-transaction \
+                -c 'SELECT pg_advisory_xact_lock(1)' \
+                -f /migrations/000001_init.up.sql
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGPORT
+              value: "5432"
+            - name: PGCONNECT_TIMEOUT
+              value: "5"
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-auth
+                  key: POSTGRES_USER
+            - name: PGDATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-auth
+                  key: POSTGRES_DB
+          volumeMounts:
+            - name: postgres-auth
+              mountPath: /run/secrets/postgres
+              readOnly: true
+      volumes:
+        - name: postgres-auth
+          secret:
+            secretName: postgres-auth
+            items:
+              - key: POSTGRES_PASSWORD
+                path: password

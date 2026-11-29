@@ -17,7 +17,7 @@ metadata:
   name: tasks-api
   namespace: timoshenkov
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: tasks-api
@@ -28,25 +28,26 @@ spec:
     spec:
       automountServiceAccountToken: false
       initContainers:
-        - name: migrate
+        - name: wait-for-schema
           image: ghcr.io/sosisterrapstar/irvs-tasks:hw2-v2
           imagePullPolicy: Always
           command:
             - sh
             - -ec
             - |
-              until pg_isready; do
+              export PGPASSWORD="$(cat /run/secrets/postgres/password)"
+              until psql -X -v ON_ERROR_STOP=1 \
+                -c 'SELECT 1 FROM tasks LIMIT 0' > /dev/null
+              do
                 sleep 2
               done
-              export PGPASSWORD="$(cat /run/secrets/postgres/password)"
-              exec psql -X -v ON_ERROR_STOP=1 --single-transaction \
-                -c 'SELECT pg_advisory_xact_lock(1)' \
-                -f /migrations/000001_init.up.sql
           env:
             - name: PGHOST
               value: postgres
             - name: PGPORT
               value: "5432"
+            - name: PGCONNECT_TIMEOUT
+              value: "5"
             - name: PGUSER
               valueFrom:
                 secretKeyRef:
