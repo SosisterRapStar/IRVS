@@ -27,41 +27,6 @@ spec:
         app.kubernetes.io/name: tasks-api
     spec:
       automountServiceAccountToken: false
-      initContainers:
-        - name: wait-for-schema
-          image: ghcr.io/sosisterrapstar/irvs-tasks:hw2-v2
-          imagePullPolicy: Always
-          command:
-            - sh
-            - -ec
-            - |
-              export PGPASSWORD="$(cat /run/secrets/postgres/password)"
-              until psql -X -v ON_ERROR_STOP=1 \
-                -c 'SELECT 1 FROM tasks LIMIT 0' > /dev/null
-              do
-                sleep 2
-              done
-          env:
-            - name: PGHOST
-              value: postgres
-            - name: PGPORT
-              value: "5432"
-            - name: PGCONNECT_TIMEOUT
-              value: "5"
-            - name: PGUSER
-              valueFrom:
-                secretKeyRef:
-                  name: postgres-auth
-                  key: POSTGRES_USER
-            - name: PGDATABASE
-              valueFrom:
-                secretKeyRef:
-                  name: postgres-auth
-                  key: POSTGRES_DB
-          volumeMounts:
-            - name: postgres-auth
-              mountPath: /run/secrets/postgres
-              readOnly: true
       containers:
         - name: app
           image: ghcr.io/sosisterrapstar/irvs-tasks:hw2-v2

@@ -10,14 +10,24 @@ REST API для списка задач с PostgreSQL.
 
 - [k8s/app.yaml](k8s/app.yaml) описывает Deployment с двумя репликами и внутренний Service `tasks-api` на порту `8080`. API подключается к базе по адресу `postgres:5432`.
 - [k8s/postgres.yaml](k8s/postgres.yaml) описывает StatefulSet и headless Service `postgres`. Из `volumeClaimTemplates` StatefulSet создаёт PVC `data-postgres-0` на 1 ГиБ через `local-path`.
-- [k8s/migrate.yaml](k8s/migrate.yaml) описывает Job, который ждёт PostgreSQL и выполняет SQL-миграцию из образа API. Init-контейнеры обеих реплик ждут появления таблицы `tasks`. SQL-миграции и клиент PostgreSQL добавляет [Dockerfile](Dockerfile).
+- [k8s/migrate.yaml](k8s/migrate.yaml) описывает Job, который ждёт PostgreSQL и выполняет SQL-миграцию из образа API. SQL-миграции и клиент PostgreSQL добавляет [Dockerfile](Dockerfile).
 
-Из каталога `ids_1` примените обычные YAML-манифесты.
+Из каталога `ids_1` примените манифесты по порядку. Блок развёртывает API после успешного завершения Job.
 
 ```sh
-kubectl -n timoshenkov apply -f k8s/
-kubectl -n timoshenkov wait --for=condition=complete job/tasks-api-migrate-000001 --timeout=360s
+sh -eu <<'SH'
+kubectl -n timoshenkov apply \
+  -f k8s/postgres.yaml \
+  -f k8s/migrate.yaml
+
+kubectl -n timoshenkov wait \
+  --for=condition=complete \
+  job/tasks-api-migrate-000001 \
+  --timeout=360s
+
+kubectl -n timoshenkov apply -f k8s/app.yaml
 kubectl -n timoshenkov rollout status deployment/tasks-api --timeout=180s
+SH
 ```
 
 Завершённый Job сохраняется, поэтому масштабирование API и повторный `kubectl apply` не запускают миграцию заново. Если создаёте базу на новом пустом PVC в том же namespace, удалите старый Job `tasks-api-migrate-000001` перед повторным применением манифестов.
