@@ -10,7 +10,6 @@ REST API для списка задач с PostgreSQL.
 
 - [k8s/app.yaml](k8s/app.yaml) описывает Deployment с двумя репликами и внутренний Service `tasks-api` на порту `8080`. API подключается к базе по адресу `postgres:5432`.
 - [k8s/postgres.yaml](k8s/postgres.yaml) описывает StatefulSet и headless Service `postgres`. Из `volumeClaimTemplates` StatefulSet создаёт PVC `data-postgres-0` на 1 ГиБ через `local-path`.
-
 - [k8s/migrate.yaml](k8s/migrate.yaml) описывает Job, который ждёт PostgreSQL и выполняет SQL-миграцию из образа API. SQL-миграции и клиент PostgreSQL добавляет [Dockerfile](Dockerfile).
 
 ## Swagger UI
