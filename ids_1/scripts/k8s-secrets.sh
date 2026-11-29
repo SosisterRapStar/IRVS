@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -e
 
 if [ "$#" -gt 1 ]; then
     printf 'Использование: %s [kubeconfig]\n' "${0##*/}" >&2
@@ -11,6 +11,14 @@ if [ -n "$cfg" ] && [ ! -r "$cfg" ]; then
     exit 2
 fi
 
+if [ -n "${IRVS_SECRET_ENV_FILE:-}" ]; then
+    env_file=$(realpath -e -- "$IRVS_SECRET_ENV_FILE")
+    set -a
+    . "$env_file"
+    set +a
+fi
+
+set -u
 : "${DB_USER:?Укажите DB_USER в env-файле}"
 : "${DB_NAME:?Укажите DB_NAME в env-файле}"
 : "${DB_PASSWORD:?Укажите DB_PASSWORD в env-файле}"
@@ -27,4 +35,8 @@ if [ -n "$cfg" ]; then
     set -- "--kubeconfig=$cfg"
 fi
 printf '%s\n' "$secret_manifest" |
-    kubectl "$@" apply --server-side --field-manager=k8s-secrets --force-conflicts -f -
+    kubectl "$@" apply \
+        --server-side \
+        --field-manager=k8s-secrets \
+        --force-conflicts \
+        -f -
