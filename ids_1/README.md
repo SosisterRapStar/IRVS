@@ -15,7 +15,7 @@ REST API для списка задач с PostgreSQL.
 Из каталога `ids_1` примените обычные YAML-манифесты.
 
 ```sh
-kubectl -n sosister-rap-star apply -f k8s/
+kubectl -n timoshenkov apply -f k8s/
 ```
 
 ### Проверка сохранности данных
@@ -23,14 +23,16 @@ kubectl -n sosister-rap-star apply -f k8s/
 В отдельном терминале откройте порт API и оставьте команду запущенной на время проверки.
 
 ```sh
-kubectl -n sosister-rap-star port-forward svc/tasks-api 8080:8080
+kubectl -n timoshenkov port-forward svc/tasks-api 8080:8080
 ```
 
 Создайте запись, запомните UID Pod и PVC, затем пересоздайте Pod базы. Для извлечения `id` из JSON нужен `python3`.
 
 ```sh
 sh -eu <<'SH'
-k() { kubectl -n sosister-rap-star "$@"; }
+k() {
+  kubectl -n timoshenkov "$@"
+}
 api=http://127.0.0.1:8080
 created=$(curl -fsS -H 'Content-Type: application/json' \
   -d '{"title":"IRVS HW2 persistence check"}' "$api/tasks")
